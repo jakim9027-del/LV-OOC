@@ -76,10 +76,16 @@ const STYLE=`
 
 [data-component=InputArea] textarea.oc-sending{opacity:.08!important;pointer-events:none}
 
+.oc .oc-head .oc-icon svg{width:16px;height:16px;stroke-width:1.7}
+.oc-tabs{overflow-x:auto;overflow-y:hidden;touch-action:pan-x;overscroll-behavior-x:contain;user-select:none;cursor:grab}
+.oc-tabs.dragging,.oc-tabs.dragging button{cursor:grabbing}
+.oc-backup{border-top:1px solid #eee;padding-top:10px;white-space:nowrap}
+.oc .oc-import{color:var(--ac)}
+@media(max-width:375px){.oc .oc-backup button{padding-inline:5px;font-size:12px}}
 /* WAVE may replace the search row after inserting the other buttons. */
 .wave-library .wa-top .oc-book{order:1;display:grid;place-items:center;height:40px;min-width:28px;padding:0;margin:0;line-height:1;align-self:center}
 .wave-library .wa-top .wa-log{order:2}
-.wave-library .wa-top .oc-book svg{display:block;width:19px;height:19px;margin:0}
+.wave-library .wa-top .oc-book svg{display:block;width:20px;height:20px;margin:0}
 .oc .oc-icon svg,.oc-slash svg,.oc-name strong svg{display:block;width:18px;height:18px;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.8;fill:none}
 .wa-tools .oc-slash svg{width:14px;height:14px;stroke-width:2}
 .oc-modal>.oc-tabs{border-bottom:1px solid #e6e6e8;padding-bottom:11px}
@@ -165,7 +171,7 @@ export function setup(ctx){
  function close(){modal.close();modal.replaceChildren();batch=null}
  function screen(title,mode,back,...tools){
   hide();modal.dataset.mode=mode
-  const head=line(...(back?[btn("‹",back,"oc-icon","뒤로")]:[]),label(title,"oc-heading grow"),...tools,btn("×",close,"oc-icon","닫기"))
+  const head=line(...(back?[btn("‹",back,"oc-icon","뒤로")]:[]),label(title,"oc-heading grow"),...tools,iconBtn("닫기","M5 5L19 19M19 5L5 19",close))
   head.classList.add("oc-head");modal.replaceChildren(head)
   if(!modal.open)modal.showModal()
   modal.scrollTop=0
@@ -177,6 +183,21 @@ export function setup(ctx){
  const cats=()=>["전체","즐겨찾기",...data.cats]
  function tabs(v,fn){
   const a=box("oc-tabs")
+  let drag=null,moved=false
+  a.addEventListener("pointerdown",e=>{
+   moved=false
+   if(e.pointerType==="touch"||e.button!==0||a.scrollWidth<=a.clientWidth)return
+   drag={id:e.pointerId,x:e.clientX,left:a.scrollLeft}
+  })
+  a.onpointermove=e=>{
+   if(e.pointerId!==drag?.id||!(e.buttons&1))return
+   const dx=e.clientX-drag.x
+   if(!moved&&Math.abs(dx)<5)return
+   if(!moved){moved=true;a.setPointerCapture(e.pointerId);a.classList.add("dragging")}
+   a.scrollLeft=drag.left-dx
+  }
+  a.onpointerup=a.onpointercancel=a.onlostpointercapture=()=>{drag=null;a.classList.remove("dragging")}
+  a.addEventListener("click",e=>{if(moved&&e.detail){e.preventDefault();e.stopImmediatePropagation()}},true)
   for(const c of cats())a.append(btn(c,()=>fn(c),c===v?"current":""))
   requestAnimationFrame(()=>{const b=$(".current",a);if(b)a.scrollLeft=Math.max(0,b.offsetLeft-a.offsetLeft-20)})
   return a
@@ -208,7 +229,7 @@ export function setup(ctx){
    const back=cur?()=>resume(cur):list
    menu.setAttribute("popover","auto")
    const option=(s,fn,cl)=>btn(s,()=>{menu.hidePopover();fn()},cl)
-   if(cur)menu.append(option("수정 (상세보기)",()=>edit(x,false,cur)),option("이번 채팅 이름 설정",()=>customize(cur,x)))
+   if(cur)menu.append(option("수정하기",()=>edit(x,false,cur)))
    else menu.append(option("복제",()=>edit(x,true)))
    menu.append(option("삭제",()=>confirmBox("단축어 삭제","/"+x.title+" 단축어를 삭제하면 복구할 수 없어요.","삭제",back,()=>save(d=>d.items=d.items.filter(i=>i.id!==x.id),back,rev)),"oc-danger"))
    menu.ontoggle=e=>{if(e.newState==="closed")menu.remove()}
@@ -229,7 +250,7 @@ export function setup(ctx){
  function list(){
   if(!data){warn("목록을 불러오는 중이에요.");load();return}
   if(!cats().includes(tab))tab="전체"
-  screen("OOC 보관함","list",null,iconBtn("설정","M3 6h8m5 0h5M3 12h2m5 0h11M3 18h11m5 0h2M16 6a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M10 12a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M19 18a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0",settings))
+  screen("OOC 보관함","list",null,iconBtn("설정","M3 7H8M12 7H21M3 17H13M17 17H21M8 7a2 2 0 1 0 4 0a2 2 0 1 0 -4 0M13 17a2 2 0 1 0 4 0a2 2 0 1 0 -4 0",()=>settings()))
   const search=inp("제목 또는 내용 검색",q),body=box("oc-body");search.autofocus=false
   const render=()=>{
    const a=matches(tab,q),size=mobile()?7:10,last=Math.max(1,Math.ceil(a.length/size))
@@ -257,38 +278,78 @@ export function setup(ctx){
   search.oninput=()=>{q=search.value;page=1;render()}
   modal.append(search,tabs(tab,c=>{tab=c;page=1;list()}),body);render()
  }
- function settings(){
-  screen("보관함 설정","settings",list)
+ function settings(index=0){
+  const total=Math.ceil(data.cats.length/5)
+  index=Math.max(0,Math.min(Number.isInteger(index)?index:0,total-1))
+  const reload=()=>settings(index)
+  let pendingRename=Promise.resolve(),flush=()=>{}
+  const after=fn=>()=>{flush();pendingRename.then(()=>{if(modal.open&&modal.dataset.mode==="settings")fn()})}
+  screen("보관함 설정","settings",after(list))
   modal.append(el("strong","","분류 관리"))
-  for(const c of data.cats){
+  const set=data.cats.slice(index*5,index*5+5)
+  for(let c of set){
    const name=inp("분류명",c,22)
-   const change=()=>save(d=>{
+   let timer,last=c
+   const change=()=>{
+    clearTimeout(timer)
     const n=name.value.trim()
-    if(!n||cats().includes(n))throw Error("다른 분류명을 입력해주세요.")
-    d.cats[d.cats.indexOf(c)]=n;d.items.forEach(x=>{if(x.cat===c)x.cat=n})
-   },settings)
-   modal.append(line(name,btn("변경",change),btn("삭제",()=>{
+    if(n===last)return
+    last=n
+    pendingRename=pendingRename.then(async()=>{
+     if(n===c)return
+     if(!n||cats().includes(n)){
+      if(name.value.trim()===n){warn("비어 있거나 중복된 분류명은 저장할 수 없어요.");last=c}
+      return
+     }
+     await save(d=>{
+      const pos=d.cats.indexOf(c)
+      if(pos<0)throw Error("다른 기기에서 분류가 바뀌었어요. 다시 열어주세요.")
+      d.cats[pos]=n
+      d.items.forEach(x=>{if(x.cat===c)x.cat=n})
+     },()=>{
+      if(tab===c)tab=n
+      if(filter===c)filter=n
+      c=n
+      if(name.isConnected)$(".oc-warn",modal)?.remove()
+     })
+     if(c!==n&&last===n)last=c
+    })
+   }
+   name.oninput=e=>{clearTimeout(timer);if(!e.isComposing)timer=setTimeout(change,450)}
+   name.oncompositionend=()=>{clearTimeout(timer);timer=setTimeout(change,450)}
+   name.onblur=change
+   name.onkeydown=e=>{if(e.key==="Enter"&&!e.isComposing)name.blur()}
+   const prev=flush
+   flush=()=>{prev();change()}
+   modal.append(line(name,btn("삭제",after(()=>{
     if(data.cats.length<2)return warn("분류는 하나 이상 필요해요.")
     const dest=data.cats.find(t=>t!==c)
-    confirmBox("분류 삭제","이 분류의 단축어는 ‘"+dest+"’(으)로 옮겨요.","삭제",settings,()=>save(d=>{d.cats=d.cats.filter(t=>t!==c);d.items.forEach(x=>{if(x.cat===c)x.cat=dest})},settings))
-   })))
+    confirmBox("분류 삭제","이 분류의 단축어는 ‘"+dest+"’(으)로 옮겨요.","삭제",reload,()=>save(d=>{d.cats=d.cats.filter(t=>t!==c);d.items.forEach(x=>{if(x.cat===c)x.cat=dest})},reload))
+   }))))
+  }
+  if(total>1){
+   const prev=btn("‹",after(()=>settings(index-1)),"oc-icon","이전 분류"),next=btn("›",after(()=>settings(index+1)),"oc-icon","다음 분류")
+   prev.disabled=index===0;next.disabled=index===total-1
+   modal.append(box("oc-pages",prev,label((index+1)+" / "+total),next))
   }
   const name=inp("새 분류", "",22)
-  modal.append(line(name,btn("추가",()=>save(d=>{
+  const add=after(()=>save(d=>{
    const n=name.value.trim();if(!n||cats().includes(n))throw Error("다른 분류명을 입력해주세요.");d.cats.push(n)
-  },settings),"primary")))
+  },()=>settings(Math.floor((data.cats.length-1)/5))))
+  name.onkeydown=e=>{if(e.key==="Enter"&&!e.isComposing)add()}
+  modal.append(line(name,btn("추가",add,"primary")))
   const file=el("input");file.type="file";file.accept=".json";file.hidden=true
   file.onchange=async()=>{
    try{
     const b=JSON.parse(await file.files[0].text())
     if(b.format!=="wave-ooc-1"||!Array.isArray(b.items)||!b.cats?.length)throw Error()
-    confirmBox("백업 불러오기","현재 목록과 기억한 이름 설정을 백업으로 교체합니다. 먼저 내보내기를 권장해요.","불러오기",settings,()=>save(d=>{d.items=b.items;d.cats=b.cats;d.prefs=b.prefs||[]},()=>{q="";tab="전체";list()}))
+    confirmBox("백업 불러오기","현재 목록을 백업으로 교체합니다. 먼저 내보내기를 권장해요.","불러오기",settings,()=>save(d=>{d.items=b.items;d.cats=b.cats;d.prefs=b.prefs||[]},()=>{q="";tab="전체";list()}))
    }catch{warn("올바른 OOC 백업 파일을 선택해주세요.")}
   }
-  modal.append(el("strong","","개인 백업"),label("이름 설정이 포함되므로 파일을 안전하게 보관해주세요.","faint"),file,line(btn("JSON 내보내기",()=>{
+  modal.append(file,box("oc-line oc-backup",el("strong","grow","백업"),btn("JSON 내보내기",after(()=>{
    const a=el("a");a.download="OOC-"+new Date().toISOString().slice(0,10)+".json"
    a.href=URL.createObjectURL(new Blob([JSON.stringify({format:"wave-ooc-1",...data},null,2)],{type:"application/json"}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),3000)
-  }),btn("불러오기",()=>file.click())))
+  })),btn("불러오기",()=>file.click(),"oc-import")))
  }
  const expand=(s,o={})=>s.replace(/\{\{(user|char)\}\}|\b(PC|NPC)\b/g,(v,m)=>{
   const u=(m==="user"||v==="PC")!==!!o.swap
@@ -361,7 +422,6 @@ export function setup(ctx){
  }
 
  let refreshHistory=false,current,focusIndex=0,choices=[],anchor="",frame=0
- const prefs=x=>data.prefs.find(p=>p.room===room()&&p.id===x.id)
  function tokens(s){
   if(!data)return []
   return [...s.matchAll(/(?<!\S)\/(\S+)/gu)].map(m=>({at:m.index,token:m[0],x:data.items.find(i=>i.title===m[1])})).filter(t=>t.x)
@@ -395,10 +455,10 @@ export function setup(ctx){
   pop.hidden=false;position()
  }
  pop.onmousedown=e=>e.preventDefault()
- function choose(cur,x,o=prefs(x)){
+ function choose(cur,x){
   if(room()!==cur.room||C.getState().text!==cur.s)return warn("입력 내용이 바뀌었어요. 다시 선택해주세요.")
   const tag="/"+x.title
-  picked={...cur,id:x.id,title:x.title,o}
+  picked={...cur,id:x.id,title:x.title}
   hide();C.setText(cur.s.slice(0,cur.at)+tag+cur.s.slice(cur.end));C.focus()
   const end=cur.at+tag.length;field()?.setSelectionRange(end,end);mirror()
  }
@@ -406,22 +466,6 @@ export function setup(ctx){
   close()
   if(room()!==cur.room||C.getState().text!==cur.s)return
   C.focus();field()?.setSelectionRange(cur.end,cur.end);suggest()
- }
- function customize(cur,x){
-  const opt={...prefs(x)},check=el("input");check.type="checkbox";check.checked=!!prefs(x)
-  const back=()=>resume(cur)
-  screen("/"+x.title,"names",back)
-  const preview=box("oc-preview",expand(x.body,opt)),rev=data.rev
-  const l=el("label","oc-line");l.append(check,label("이 채팅방에서 설정 기억하기"))
-  const done=()=>{close();choose(cur,x,opt)}
-  modal.append(preview,names(opt,()=>preview.textContent=expand(x.body,opt)),l,box("oc-foot",btn("취소",back),btn("적용",()=>{
-   if(cur.room!==room())return close()
-   if(!check.checked&&!prefs(x))return done()
-   save(d=>{
-    d.prefs=d.prefs.filter(p=>p.room!==cur.room||p.id!==x.id)
-    if(check.checked)d.prefs.push({...opt,id:x.id,room:cur.room})
-   },done,rev)
-  },"primary")))
  }
  function mirror(){
   ink.hidden=true
@@ -444,7 +488,7 @@ export function setup(ctx){
   if(!ts.length&&!picked)return
   stop(e);hide()
   if(ts.length!==1||picked&&picked.id!==ts[0].x.id)return warn("단축어 한 개를 다시 선택해주세요.")
-  const {x,at,token}=ts[0],body=expand(x.body,picked?.o||prefs(x))
+  const {x,at,token}=ts[0],body=x.body
   const prefix=s.slice(0,at),suffix=s.slice(at+token.length),full=prefix+body+suffix
   busy=true;ink.hidden=true
   let ticket,locked
@@ -504,7 +548,7 @@ export function setup(ctx){
   if(top?.classList.contains("wa-top"))document.querySelectorAll('[data-component="LandingPageHeader"] .oc-book').forEach(n=>n.remove())
   if(top&&!$(".oc-book",top)){
    const b=btn("",list,"oc-book","OOC 보관함")
-   b.append(glyph("M5 4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17l-7-5-7 5Z"));top.insertBefore(b,$(".wa-log",top))
+   b.append(glyph("M6 5a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v15l-7-5-7 5Z"));top.insertBefore(b,$(".wa-log",top))
   }
   if(tools)document.querySelectorAll('[data-spindle-mount="chat_input_tools_left"] .oc-slash').forEach(n=>n.remove())
   const host=tools||$('[data-spindle-mount="chat_input_tools_left"]')
