@@ -226,7 +226,13 @@ export function setup(ctx){
   b.setAttribute("aria-pressed",String(x.star));return b
  }
  function more(x,cur){
+  let opened=null,closeOnClick=false
   const b=iconBtn("단축어 메뉴","M5 12h.01M12 12h.01M19 12h.01",()=>{
+   if(cur&&(closeOnClick||opened?.matches(":popover-open"))){
+    closeOnClick=false
+    if(opened?.matches(":popover-open"))opened.hidePopover()
+    return
+   }
    const host=cur?pop:modal
    const rev=data.rev, menu=box("oc oc-menu")
    const back=cur?()=>resume(cur):list
@@ -235,13 +241,16 @@ export function setup(ctx){
    if(cur)menu.append(option("수정하기",()=>edit(x,false,cur)))
    else menu.append(option("복제",()=>edit(x,true)))
    menu.append(option(cur?"삭제하기":"삭제",()=>confirmBox("단축어 삭제","/"+x.title+" 단축어를 삭제하면 복구할 수 없어요.","삭제",back,()=>save(d=>d.items=d.items.filter(i=>i.id!==x.id),back,rev)),"oc-danger"))
-   menu.ontoggle=e=>{if(e.newState==="closed")menu.remove()}
+   if(cur)opened=menu
+   menu.ontoggle=e=>{if(e.newState==="closed"){if(opened===menu)opened=null;menu.remove()}}
    host.append(menu);menu.showPopover()
    const r=b.getBoundingClientRect(),v=window.visualViewport
    const bottom=(v?.offsetTop||0)+(v?.height||innerHeight)
    menu.style.left=Math.max(6,r.right-menu.offsetWidth)+"px"
    menu.style.top=Math.max((v?.offsetTop||0)+5,r.bottom+menu.offsetHeight+6>bottom?r.top-menu.offsetHeight-4:r.bottom+4)+"px"
   },"oc-more")
+  // Native light dismissal can close the popover before click fires.
+  if(cur)b.onpointerdown=()=>{closeOnClick=!!opened?.matches(":popover-open")}
   return b
  }
  function itemButton(x,fn,short=false){
