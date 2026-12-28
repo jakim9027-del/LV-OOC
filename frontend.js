@@ -75,6 +75,25 @@ const STYLE=`
 @media(hover:hover){.oc button:not(.primary):hover,.oc-entry:hover,.oc-option:hover{background:#f4f5f7}}
 
 [data-component=InputArea] textarea.oc-sending{opacity:.08!important;pointer-events:none}
+
+/* WAVE may replace the search row after inserting the other buttons. */
+.wave-library .wa-top .oc-book{order:1;display:grid;place-items:center;height:40px;min-width:28px;padding:0;margin:0;line-height:1;align-self:center}
+.wave-library .wa-top .wa-log{order:2}
+.wave-library .wa-top .oc-book svg{display:block;width:19px;height:19px;margin:0}
+.oc .oc-icon svg,.oc-slash svg,.oc-name strong svg{display:block;width:18px;height:18px;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.8;fill:none}
+.wa-tools .oc-slash svg{width:14px;height:14px;stroke-width:2}
+.oc-modal>.oc-tabs{border-bottom:1px solid #e6e6e8;padding-bottom:11px}
+.oc-modal select{width:42%;max-width:46%;flex:0 0 42%;text-overflow:ellipsis}
+.oc-modal .oc-foot select{flex:1 1 auto;width:auto}
+.oc .oc-sort::before{content:"⇅";margin-right:5px}
+.oc .oc-more svg{stroke-width:3}
+.oc .oc-star svg{width:16px;height:16px}
+.oc .oc-star[aria-pressed=true] svg,.oc-name strong svg{fill:currentColor}
+.oc-name strong svg{display:inline-block;margin-left:6px;vertical-align:-1px;width:13px;height:13px}
+.oc-menu:popover-open{position:fixed;inset:auto;margin:0;display:grid;gap:2px;padding:5px;border-radius:12px;box-shadow:0 4px 20px #1616221a;min-width:126px}
+.oc-menu button{text-align:left;padding:9px 13px}
+.oc-menu .oc-danger{color:#bf3737}
+.oc-entry .oc-star+.oc-more{margin-left:-5px}
 `
 function signature(s){
  let h=2166136261
@@ -167,26 +186,62 @@ export function setup(ctx){
   return data.items.filter(x=>(c==="전체"||(c==="즐겨찾기"?x.star:x.cat===c))&&norm(short?x.title:x.title+" "+x.desc+" "+x.body).includes(norm(s)))
    .sort((a,b)=>Number(b.star)-Number(a.star)||((short||sort==="빈도순")?b.uses-a.uses:0)||a.title.localeCompare(b.title,"ko"))
  }
+ function glyph(path){
+  const svg=document.createElementNS("http://www.w3.org/2000/svg","svg")
+  const p=document.createElementNS(svg.namespaceURI,"path")
+  svg.setAttribute("viewBox","0 0 24 24");svg.setAttribute("aria-hidden","true")
+  p.setAttribute("d",path);svg.append(p);return svg
+ }
+ function iconBtn(title,path,fn,cl=""){
+  const b=btn("",fn,"oc-icon "+cl,title)
+  b.append(glyph(path));return b
+ }
+ const starPath="M11.1 3.2Q12 1.4 12.9 3.2L15.3 8L20.6 8.8Q22.6 9.1 21.2 10.5L17.3 14.3L18.2 19.6Q18.5 21.6 16.8 20.7L12 18.2L7.2 20.7Q5.5 21.6 5.8 19.6L6.7 14.3L2.8 10.5Q1.4 9.1 3.4 8.8L8.7 8Z"
+ function star(x){
+  const b=iconBtn("즐겨찾기",starPath,()=>save(d=>d.items.find(i=>i.id===x.id).star=!x.star),"oc-star")
+  b.setAttribute("aria-pressed",String(x.star));return b
+ }
+ function more(x,cur){
+  const b=iconBtn("단축어 메뉴","M5 12h.01M12 12h.01M19 12h.01",()=>{
+   const host=cur?pop:modal
+   const rev=data.rev, menu=box("oc oc-menu")
+   const back=cur?()=>resume(cur):list
+   menu.setAttribute("popover","auto")
+   const option=(s,fn,cl)=>btn(s,()=>{menu.hidePopover();fn()},cl)
+   if(cur)menu.append(option("수정 (상세보기)",()=>edit(x,false,cur)),option("이번 채팅 이름 설정",()=>customize(cur,x)))
+   else menu.append(option("복제",()=>edit(x,true)))
+   menu.append(option("삭제",()=>confirmBox("단축어 삭제","/"+x.title+" 단축어를 삭제하면 복구할 수 없어요.","삭제",back,()=>save(d=>d.items=d.items.filter(i=>i.id!==x.id),back,rev)),"oc-danger"))
+   menu.ontoggle=e=>{if(e.newState==="closed")menu.remove()}
+   host.append(menu);menu.showPopover()
+   const r=b.getBoundingClientRect(),v=window.visualViewport
+   const bottom=(v?.offsetTop||0)+(v?.height||innerHeight)
+   menu.style.left=Math.max(6,r.right-menu.offsetWidth)+"px"
+   menu.style.top=Math.max((v?.offsetTop||0)+5,r.bottom+menu.offsetHeight+6>bottom?r.top-menu.offsetHeight-4:r.bottom+4)+"px"
+  },"oc-more")
+  return b
+ }
  function itemButton(x,fn,short=false){
   const b=btn("",fn,"oc-name grow",x.title)
-  b.append(el("strong","",(short?"/":"")+x.title+(short&&x.star?" ★":"")),el("small","",x.desc||(!short?x.cat:"")))
+  b.append(el("strong","",(short?"/":"")+x.title),el("small","",x.desc||(!short?x.cat:"")))
+  if(short&&x.star)b.firstChild.append(glyph(starPath))
   return b
  }
  function list(){
   if(!data){warn("목록을 불러오는 중이에요.");load();return}
   if(!cats().includes(tab))tab="전체"
-  screen("OOC 보관함","list",null,btn("⚙",settings,"oc-icon","설정"))
+  screen("OOC 보관함","list",null,iconBtn("설정","M3 6h8m5 0h5M3 12h2m5 0h11M3 18h11m5 0h2M16 6a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M10 12a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0M19 18a2.5 2.5 0 1 1-5 0 2.5 2.5 0 1 1 5 0",settings))
   const search=inp("제목 또는 내용 검색",q),body=box("oc-body");search.autofocus=false
   const render=()=>{
    const a=matches(tab,q),size=mobile()?7:10,last=Math.max(1,Math.ceil(a.length/size))
    page=Math.max(1,Math.min(last,page))
-   const strip=line(label("총 "+a.length+"개 · "+page+"/"+last+"페이지","grow faint"),select(["이름순","빈도순"],sort,v=>{sort=v;page=1;render()}),btn(batch?"취소":"선택",()=>{batch=batch?null:new Set();render()}))
+   const strip=line(label("총 "+a.length+"개 · "+page+"/"+last+"페이지","grow faint"),btn(sort,()=>{sort=sort==="이름순"?"빈도순":"이름순";page=1;render()},"oc-sort","정렬 전환"),btn(batch?"취소":"선택",()=>{batch=batch?null:new Set();render()}))
    body.replaceChildren(strip)
    const entries=box("oc-entries")
    if(!a.length)entries.append(box("oc-empty",q?"검색 결과가 없어요.":"등록된 단축어가 없어요."))
    for(const x of a.slice((page-1)*size,page*size)){
     const toggle=()=>{if(!batch)return edit(x);if(batch.has(x.id))batch.delete(x.id);else batch.add(x.id);render()}
-    const r=line(itemButton(x,toggle),batch?btn(batch.has(x.id)?"☑":"☐",toggle,"oc-icon","선택"):btn(x.star?"★":"☆",()=>save(d=>d.items.find(i=>i.id===x.id).star=!x.star),"oc-icon","즐겨찾기"))
+    const r=line(itemButton(x,toggle),batch?btn(batch.has(x.id)?"☑":"☐",toggle,"oc-icon","선택"):star(x))
+    if(!batch)r.append(more(x))
     r.classList.add("oc-entry");entries.append(r)
    }
    body.append(entries)
@@ -247,7 +302,7 @@ export function setup(ctx){
  }
  function edit(x,copy=false,fromChat=false){
   editingRev=data.rev
-  const back=fromChat?()=>{close();C.focus();suggest()}:list
+  const back=fromChat?()=>resume(fromChat):list
   const title=inp("제목 · 공백 없이",copy?"":x?.title||"",48),desc=inp("간단 설명 (선택)",x?.desc||"",300)
   const cat=select(data.cats,x?.cat||(data.cats.includes(tab)?tab:data.cats[0]),()=>{})
   const body=el("textarea"),count=label("","faint oc-count"),o={}
@@ -262,18 +317,46 @@ export function setup(ctx){
     if(body.value===s)count.textContent+=" · 약 "+n+"토큰"
    },380)
   }
-  body.oninput=stats;stats()
+  // Keep the untouched placeholders when editing text around a live substitution.
+  let source=body.value,shown=source,spans=[]
+  function preview(){
+   const top=body.scrollTop
+   spans=[]
+   let delta=0
+   shown=source.replace(/\{\{(user|char)\}\}|\b(PC|NPC)\b/g,(raw,m,k,pos)=>{
+    const value=expand(raw,o),start=pos+delta
+    spans.push({start,end:start+value.length,raw})
+    delta+=value.length-raw.length
+    return value
+   })
+   body.value=shown;body.scrollTop=top;stats()
+  }
+  body.oninput=()=>{
+   const s=body.value
+   let a=0,b=0
+   while(a<Math.min(shown.length,s.length)&&shown[a]===s[a])a++
+   while(b<Math.min(shown.length,s.length)-a&&shown.at(-1-b)===s.at(-1-b))b++
+   source=s
+   spans=spans.filter(t=>{
+    if(t.end<=a)return true
+    if(t.start<shown.length-b)return false
+    t.start+=s.length-shown.length;t.end+=s.length-shown.length;return true
+   })
+   for(const t of [...spans].reverse())source=source.slice(0,t.start)+t.raw+source.slice(t.end)
+   shown=s;stats()
+  }
+  stats()
   const apply=()=>save(d=>{
    const t=title.value.normalize("NFC"),id=copy||!x?uuid():x.id
    if(!t||/[\s/]/.test(t))throw Error("제목에 공백이나 /를 넣을 수 없어요.")
    if(d.items.some(i=>i.id!==id&&norm(i.title)===norm(t)))throw Error("이미 사용 중인 제목이에요.")
+   if(body.value.length>40000)throw Error("본문은 4만 자까지 저장할 수 있어요.")
    if(!body.value.trim())throw Error("본문을 입력해주세요.")
    const a={id,title:t,desc:desc.value,cat:cat.value,body:body.value,uses:copy?0:x?.uses||0,star:copy?false:!!x?.star}
    if(x&&!copy)d.items[d.items.findIndex(i=>i.id===id)]=a;else d.items.push(a)
   },back,editingRev)
   screen(x&&!copy?"단축어 수정":"단축어 추가","edit",back)
-  modal.append(line(title,cat),desc,body,count,names(o,()=>{}),btn("본문에 이름 변경 적용",()=>{body.value=expand(body.value,o);stats()}))
-  if(x&&!copy)modal.append(line(btn("복제",()=>edit({...x,desc:desc.value,body:body.value,cat:cat.value},true,fromChat)),btn("삭제",()=>confirmBox("단축어 삭제","삭제하면 복구할 수 없어요.","삭제",()=>edit(x,false,fromChat),()=>save(d=>d.items=d.items.filter(i=>i.id!==x.id),back,editingRev)))))
+  modal.append(line(title,cat),desc,body,count,names(o,preview))
   modal.append(box("oc-foot",btn("취소",back),btn("저장",apply,"primary")))
  }
 
@@ -283,7 +366,7 @@ export function setup(ctx){
   if(!data)return []
   return [...s.matchAll(/(?<!\S)\/(\S+)/gu)].map(m=>({at:m.index,token:m[0],x:data.items.find(i=>i.title===m[1])})).filter(t=>t.x)
  }
- function hide(){pop.hidden=true;choices=[];current=null}
+ function hide(){$(".oc-menu",pop)?.remove();pop.hidden=true;choices=[];current=null}
  function position(){
   const ta=field();if(!ta||pop.hidden)return
   const r=(ta.closest('[data-component="InputArea"]')||ta).getBoundingClientRect()
@@ -303,12 +386,12 @@ export function setup(ctx){
   choices=matches(filter,m[1],true);focusIndex=0
   const options=box("oc-options")
   for(const [i,x] of choices.entries()){
-   const r=line(itemButton(x,()=>choose(cur,x),true),btn("···",()=>customize(cur,x),"oc-icon","이름 설정"))
+   const r=line(itemButton(x,()=>choose(cur,x),true),more(x,cur))
    r.classList.add("oc-option");if(!i)r.classList.add("active")
    options.append(r)
   }
   if(!choices.length)options.append(box("oc-empty","일치하는 단축어가 없어요."))
-  pop.replaceChildren(tabs(filter,c=>{filter=c;suggest()}),options,box("oc-add",btn("＋ 단축어 추가",()=>edit(null,false,true))))
+  pop.replaceChildren(tabs(filter,c=>{filter=c;suggest()}),options,box("oc-add",btn("＋ 단축어 추가",()=>edit(null,false,cur))))
   pop.hidden=false;position()
  }
  pop.onmousedown=e=>e.preventDefault()
@@ -319,9 +402,14 @@ export function setup(ctx){
   hide();C.setText(cur.s.slice(0,cur.at)+tag+cur.s.slice(cur.end));C.focus()
   const end=cur.at+tag.length;field()?.setSelectionRange(end,end);mirror()
  }
+ function resume(cur){
+  close()
+  if(room()!==cur.room||C.getState().text!==cur.s)return
+  C.focus();field()?.setSelectionRange(cur.end,cur.end);suggest()
+ }
  function customize(cur,x){
   const opt={...prefs(x)},check=el("input");check.type="checkbox";check.checked=!!prefs(x)
-  const back=()=>{close();C.focus();suggest()}
+  const back=()=>resume(cur)
   screen("/"+x.title,"names",back)
   const preview=box("oc-preview",expand(x.body,opt)),rev=data.rev
   const l=el("label","oc-line");l.append(check,label("이 채팅방에서 설정 기억하기"))
@@ -416,9 +504,7 @@ export function setup(ctx){
   if(top?.classList.contains("wa-top"))document.querySelectorAll('[data-component="LandingPageHeader"] .oc-book').forEach(n=>n.remove())
   if(top&&!$(".oc-book",top)){
    const b=btn("",list,"oc-book","OOC 보관함")
-   const svg=document.createElementNS("http://www.w3.org/2000/svg","svg"),p=document.createElementNS(svg.namespaceURI,"path")
-   svg.setAttribute("viewBox","0 0 24 24");p.setAttribute("d","M5 4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17l-7-5-7 5Z")
-   svg.append(p);b.append(svg);top.insertBefore(b,$(".wa-log",top))
+   b.append(glyph("M5 4a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v17l-7-5-7 5Z"));top.insertBefore(b,$(".wa-log",top))
   }
   if(tools)document.querySelectorAll('[data-spindle-mount="chat_input_tools_left"] .oc-slash').forEach(n=>n.remove())
   const host=tools||$('[data-spindle-mount="chat_input_tools_left"]')
@@ -430,6 +516,7 @@ export function setup(ctx){
     const pre=lead+(/\S$/.test(lead)?" /":"/")
     C.setText(pre+(/^\S/.test(tail)?" ":"")+tail);C.focus();a.setSelectionRange(pre.length,pre.length);suggest(true)
    },"oc-slash","단축어")
+   b.replaceChildren(glyph("M16.5 3L7.5 21"))
    b.onmousedown=e=>e.preventDefault()
    host.insertBefore(b,tools?$(".wl-money",tools)||tools.lastElementChild:null)
   }
