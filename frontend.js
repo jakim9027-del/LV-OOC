@@ -84,7 +84,7 @@ const STYLE=`
 .oc .oc-import{color:var(--ac)}
 @media(max-width:375px){.oc .oc-backup button{padding-inline:5px;font-size:12px}}
 /* WAVE may replace the search row after inserting the other buttons. */
-.wave-library .wa-top .oc-book{order:1;display:grid;place-items:center;box-sizing:border-box;height:32px;width:26px;min-width:26px;padding:0;margin:0;line-height:1;align-self:center;border:1px solid var(--lumiverse-border,#dedfe3);border-radius:7px;background:white;color:#50545e}
+.wave-library .wa-top .oc-book{order:1;display:grid;place-items:center;box-sizing:border-box;height:36px;width:36px;min-width:36px;padding:0;margin:0;line-height:1;align-self:center;border:1px solid var(--lumiverse-border,#dedfe3);border-radius:7px;background:white;color:#50545e}
 .wave-library .wa-top .wa-log{order:2}
 .wave-library .wa-top .oc-book svg{display:block;width:20px;height:20px;margin:0}
 .oc .oc-icon svg,.oc-slash svg,.oc-name strong svg{display:block;width:18px;height:18px;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.8;fill:none}
@@ -99,7 +99,8 @@ const STYLE=`
 .oc-name strong svg{display:inline-block;margin-left:6px;vertical-align:-1px;width:13px;height:13px}
 .oc-menu:popover-open{position:fixed;inset:auto;margin:0;display:grid;gap:2px;padding:5px;border-radius:12px;box-shadow:0 4px 20px #1616221a;min-width:126px}
 .oc-menu button{text-align:left;padding:9px 13px}
-.oc-pop .oc-menu button{text-align:right;justify-content:flex-end}
+.oc-pop .oc-menu:popover-open{width:100px;min-width:0}
+.oc-pop .oc-menu button{text-align:center;justify-content:center;padding-inline:6px}
 .oc-menu .oc-danger{color:#bf3737}
 .oc-entry .oc-star+.oc-more{margin-left:-5px}
 `
@@ -233,7 +234,7 @@ export function setup(ctx){
    const option=(s,fn,cl)=>btn(s,()=>{menu.hidePopover();fn()},cl)
    if(cur)menu.append(option("수정하기",()=>edit(x,false,cur)))
    else menu.append(option("복제",()=>edit(x,true)))
-   menu.append(option("삭제",()=>confirmBox("단축어 삭제","/"+x.title+" 단축어를 삭제하면 복구할 수 없어요.","삭제",back,()=>save(d=>d.items=d.items.filter(i=>i.id!==x.id),back,rev)),"oc-danger"))
+   menu.append(option(cur?"삭제하기":"삭제",()=>confirmBox("단축어 삭제","/"+x.title+" 단축어를 삭제하면 복구할 수 없어요.","삭제",back,()=>save(d=>d.items=d.items.filter(i=>i.id!==x.id),back,rev)),"oc-danger"))
    menu.ontoggle=e=>{if(e.newState==="closed")menu.remove()}
    host.append(menu);menu.showPopover()
    const r=b.getBoundingClientRect(),v=window.visualViewport
