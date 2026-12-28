@@ -52,6 +52,7 @@ const STYLE=`
 @media(max-width:680px){
 .oc-modal{padding:14px;border-radius:14px;max-height:90dvh}
 .oc-options{max-height:200px}
+.oc-pop .oc-option .oc-name strong{font-weight:500}
 .oc-line,.oc-foot{gap:4px}
 .oc button{padding:7px 9px}
 .oc .oc-name{padding-inline:6px}
@@ -83,11 +84,11 @@ const STYLE=`
 .oc .oc-import{color:var(--ac)}
 @media(max-width:375px){.oc .oc-backup button{padding-inline:5px;font-size:12px}}
 /* WAVE may replace the search row after inserting the other buttons. */
-.wave-library .wa-top .oc-book{order:1;display:grid;place-items:center;height:40px;min-width:28px;padding:0;margin:0;line-height:1;align-self:center}
+.wave-library .wa-top .oc-book{order:1;display:grid;place-items:center;box-sizing:border-box;height:32px;width:26px;min-width:26px;padding:0;margin:0;line-height:1;align-self:center;border:1px solid var(--lumiverse-border,#dedfe3);border-radius:7px;background:white;color:#50545e}
 .wave-library .wa-top .wa-log{order:2}
 .wave-library .wa-top .oc-book svg{display:block;width:20px;height:20px;margin:0}
 .oc .oc-icon svg,.oc-slash svg,.oc-name strong svg{display:block;width:18px;height:18px;stroke:currentColor;stroke-linecap:round;stroke-linejoin:round;stroke-width:1.8;fill:none}
-.wa-tools .oc-slash svg{width:14px;height:14px;stroke-width:2}
+[data-wave-chat] .wa-tools button.oc-slash svg,.oc-slash svg{width:11px;height:11px;stroke-width:2.2}
 .oc-modal>.oc-tabs{border-bottom:1px solid #e6e6e8;padding-bottom:11px}
 .oc-modal select{width:42%;max-width:46%;flex:0 0 42%;text-overflow:ellipsis}
 .oc-modal .oc-foot select{flex:1 1 auto;width:auto}
@@ -98,6 +99,7 @@ const STYLE=`
 .oc-name strong svg{display:inline-block;margin-left:6px;vertical-align:-1px;width:13px;height:13px}
 .oc-menu:popover-open{position:fixed;inset:auto;margin:0;display:grid;gap:2px;padding:5px;border-radius:12px;box-shadow:0 4px 20px #1616221a;min-width:126px}
 .oc-menu button{text-align:left;padding:9px 13px}
+.oc-pop .oc-menu button{text-align:right;justify-content:flex-end}
 .oc-menu .oc-danger{color:#bf3737}
 .oc-entry .oc-star+.oc-more{margin-left:-5px}
 `
@@ -339,11 +341,13 @@ export function setup(ctx){
   name.onkeydown=e=>{if(e.key==="Enter"&&!e.isComposing)add()}
   modal.append(line(name,btn("추가",add,"primary")))
   const file=el("input");file.type="file";file.accept=".json";file.hidden=true
+  file.oncancel=e=>e.stopPropagation()
   file.onchange=async()=>{
+   if(!file.files?.length)return
    try{
     const b=JSON.parse(await file.files[0].text())
     if(b.format!=="wave-ooc-1"||!Array.isArray(b.items)||!b.cats?.length)throw Error()
-    confirmBox("백업 불러오기","현재 목록을 백업으로 교체합니다. 먼저 내보내기를 권장해요.","불러오기",settings,()=>save(d=>{d.items=b.items;d.cats=b.cats;d.prefs=b.prefs||[]},()=>{q="";tab="전체";list()}))
+    confirmBox("백업 불러오기","현재 목록을 백업으로 교체합니다. 먼저 내보내기를 권장해요.","불러오기",reload,()=>save(d=>{d.items=b.items;d.cats=b.cats;d.prefs=b.prefs||[]},()=>{q="";tab="전체";list()}))
    }catch{warn("올바른 OOC 백업 파일을 선택해주세요.")}
   }
   modal.append(file,box("oc-line oc-backup",el("strong","grow","백업"),btn("JSON 내보내기",after(()=>{
@@ -548,7 +552,7 @@ export function setup(ctx){
   if(top?.classList.contains("wa-top"))document.querySelectorAll('[data-component="LandingPageHeader"] .oc-book').forEach(n=>n.remove())
   if(top&&!$(".oc-book",top)){
    const b=btn("",list,"oc-book","OOC 보관함")
-   b.append(glyph("M6 5a1 1 0 0 1 1-1h12a1 1 0 0 1 1 1v15l-7-5-7 5Z"));top.insertBefore(b,$(".wa-log",top))
+   b.append(glyph("M7 5a1 1 0 0 1 1-1h10a1 1 0 0 1 1 1v15l-6-5-6 5Z"));top.insertBefore(b,$(".wa-log",top))
   }
   if(tools)document.querySelectorAll('[data-spindle-mount="chat_input_tools_left"] .oc-slash').forEach(n=>n.remove())
   const host=tools||$('[data-spindle-mount="chat_input_tools_left"]')
@@ -617,7 +621,7 @@ export function setup(ctx){
  on(window,"resize",resize);on(document,"scroll",e=>{if(e.target===field())mirror()},true)
  if(window.visualViewport){on(visualViewport,"resize",resize);on(visualViewport,"scroll",resize)}
  on(document,"visibilitychange",()=>{if(!document.hidden){refreshHistory=true;load()}})
- modal.oncancel=e=>{e.preventDefault();close()}
+ modal.oncancel=e=>{if(e.target!==modal)return;e.preventDefault();close()}
  modal.onclick=e=>{if(e.target===modal){const r=modal.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)close()}}
  load()
  return ()=>{
